@@ -10,11 +10,14 @@ builder.Services.AddOptions<UploadOptions>()
     .BindConfiguration(UploadOptions.Section)
     .Validate(o => !string.IsNullOrWhiteSpace(o.StorageRoot), "Upload:StorageRoot must be configured.")
     .Validate(o => o.MaxFileBytes is > 0 and <= 100 * 1024 * 1024, "Upload:MaxFileBytes is out of range.")
+    .Validate(o => o.MaxPdfBytes is > 0 and <= 100 * 1024 * 1024, "Upload:MaxPdfBytes is out of range.")
+    .Validate(o => o.MaxPdfPages > 0 && o.PdfMaxInflatedMegabytes > 0, "Upload PDF limits must be positive.")
     .Validate(o => o.MaxWidth > 0 && o.MaxHeight > 0 && o.MaxPixels > 0 && o.MaxConcurrentDecodes > 0, "Upload limits must be positive.")
     .ValidateOnStart();
 
 UploadOptions uploadOptions = builder.Configuration.GetSection(UploadOptions.Section).Get<UploadOptions>() ?? new UploadOptions();
-long maxRequestBytes = uploadOptions.MaxFileBytes + 64 * 1024; // file + multipart framing
+// Largest accepted file + multipart framing; each endpoint enforces its own smaller limit while reading.
+long maxRequestBytes = Math.Max(uploadOptions.MaxFileBytes, uploadOptions.MaxPdfBytes) + 64 * 1024;
 
 // Transport-level cap: the server aborts oversized bodies before application code buffers them.
 builder.WebHost.ConfigureKestrel(kestrel =>
@@ -64,6 +67,8 @@ builder.Services.AddOpenApi(openApi => openApi.AddDocumentTransformer((document,
 builder.Services.AddSingleton<ImageSanitizer>();
 builder.Services.AddSingleton<ImageStorage>();
 builder.Services.AddSingleton<ImageUploadService>();
+builder.Services.AddSingleton<PdfSanitizer>();
+builder.Services.AddSingleton<PdfUploadService>();
 
 var app = builder.Build();
 
@@ -90,6 +95,7 @@ app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
 app.MapImageEndpoints();
+app.MapDocumentEndpoints();
 
 app.Run();
 

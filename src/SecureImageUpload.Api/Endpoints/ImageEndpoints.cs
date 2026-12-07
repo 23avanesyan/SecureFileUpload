@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 using SecureImageUpload.Api.Services;
 using SecureImageUpload.Api.Validation;
@@ -23,36 +24,38 @@ public static class ImageEndpoints
             .Produces(StatusCodes.Status415UnsupportedMediaType)
             .Produces(StatusCodes.Status422UnprocessableEntity)
             .Produces(StatusCodes.Status429TooManyRequests)
-            .AddOpenApiOperationTransformer((operation, _, _) =>
-            {
-                // The handler parses multipart itself, so the body has to be described by hand.
-                operation.RequestBody = new OpenApiRequestBody
-                {
-                    Required = true,
-                    Content = new Dictionary<string, OpenApiMediaType>
-                    {
-                        ["multipart/form-data"] = new()
-                        {
-                            Schema = new OpenApiSchema
-                            {
-                                Type = JsonSchemaType.Object,
-                                Required = new HashSet<string> { MultipartFileReader.FieldName },
-                                Properties = new Dictionary<string, IOpenApiSchema>
-                                {
-                                    [MultipartFileReader.FieldName] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" },
-                                },
-                            },
-                        },
-                    },
-                };
-                return Task.CompletedTask;
-            });
+            .AddOpenApiOperationTransformer(DescribeFileUpload);
 
         group.MapGet("/{id}", Download)
             .WithSummary("Download an image you uploaded")
             .Produces(StatusCodes.Status200OK, contentType: "image/png", additionalContentTypes: "image/jpeg")
             .Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status404NotFound);
+    }
+
+    /// <summary>The handlers parse multipart themselves, so the request body has to be described by hand.</summary>
+    public static Task DescribeFileUpload(OpenApiOperation operation, OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
+    {
+        operation.RequestBody = new OpenApiRequestBody
+        {
+            Required = true,
+            Content = new Dictionary<string, OpenApiMediaType>
+            {
+                ["multipart/form-data"] = new()
+                {
+                    Schema = new OpenApiSchema
+                    {
+                        Type = JsonSchemaType.Object,
+                        Required = new HashSet<string> { MultipartFileReader.FieldName },
+                        Properties = new Dictionary<string, IOpenApiSchema>
+                        {
+                            [MultipartFileReader.FieldName] = new OpenApiSchema { Type = JsonSchemaType.String, Format = "binary" },
+                        },
+                    },
+                },
+            },
+        };
+        return Task.CompletedTask;
     }
 
     public static string? GetUserId(ClaimsPrincipal user) =>
@@ -93,7 +96,7 @@ public static class ImageEndpoints
         string? userId = GetUserId(context.User);
         if (string.IsNullOrEmpty(userId)) return Results.Unauthorized();
 
-        if (storage.TryOpen(userId, id) is not var (stream, format)) return Results.NotFound();
+        if (storage.TryOpen(userId, id, FileFormat.Png, FileFormat.Jpeg) is not var (stream, format)) return Results.NotFound();
 
         // Even a sanitized image is served as inert data: no sniffing, no scripting, no embedding elsewhere.
         IHeaderDictionary headers = context.Response.Headers;

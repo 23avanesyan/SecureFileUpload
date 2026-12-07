@@ -26,7 +26,22 @@ public static class FileNameValidator
         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     };
 
-    public static ImageFormat Validate(string? fileName)
+    /// <summary>Image endpoints: the name must end in .png, .jpg or .jpeg.</summary>
+    public static FileFormat Validate(string? fileName) => LastSegment(fileName) switch
+    {
+        "png" => FileFormat.Png,
+        "jpg" or "jpeg" => FileFormat.Jpeg,
+        _ => throw new UploadRejectedException(RejectReason.UnsupportedType, "extension is not png/jpg/jpeg"),
+    };
+
+    /// <summary>Document endpoint: the name must end in .pdf.</summary>
+    public static void ValidatePdf(string? fileName)
+    {
+        if (LastSegment(fileName) != "pdf") throw new UploadRejectedException(RejectReason.UnsupportedType, "extension is not pdf");
+    }
+
+    /// <summary>Runs every name check and returns the lower-cased final extension.</summary>
+    private static string LastSegment(string? fileName)
     {
         if (string.IsNullOrWhiteSpace(fileName)) throw Bad("empty file name");
         if (fileName.Length > 255) throw Bad("file name too long");
@@ -67,14 +82,10 @@ public static class FileNameValidator
         if (ReservedDeviceNames.Contains(segments[0])) throw Bad("reserved device name");
 
         // Double extensions: "shell.php.jpg" executes on servers with multi-extension handlers.
-        if (segments[..^1].Any(DangerousSegments.Contains)) throw Bad("dangerous double extension");
+        // The first segment is the base name, not an extension: "config.png" and "js.pdf" are ordinary names.
+        if (segments[1..^1].Any(DangerousSegments.Contains)) throw Bad("dangerous double extension");
 
-        return segments[^1].ToLowerInvariant() switch
-        {
-            "png" => ImageFormat.Png,
-            "jpg" or "jpeg" => ImageFormat.Jpeg,
-            _ => throw new UploadRejectedException(RejectReason.UnsupportedType, "extension is not png/jpg/jpeg"),
-        };
+        return segments[^1].ToLowerInvariant();
     }
 
     private static UploadRejectedException Bad(string detail) => new(RejectReason.BadFileName, detail);

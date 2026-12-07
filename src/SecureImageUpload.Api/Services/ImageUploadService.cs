@@ -5,7 +5,7 @@ using SecureImageUpload.Api.Validation;
 
 namespace SecureImageUpload.Api.Services;
 
-public sealed record StoredImage(string Id, ImageFormat Format, int Width, int Height, long Size);
+public sealed record StoredImage(string Id, FileFormat Format, int Width, int Height, long Size);
 
 /// <summary>The validation pipeline. Every layer is independent; an upload must pass all of them.</summary>
 public sealed class ImageUploadService(
@@ -44,7 +44,7 @@ public sealed class ImageUploadService(
         if (data.Length > _options.MaxFileBytes) throw new UploadRejectedException(RejectReason.TooLarge, "file exceeds limit");
 
         // 2. File name and extension allow-list.
-        ImageFormat declared = FileNameValidator.Validate(fileName);
+        FileFormat declared = FileNameValidator.Validate(fileName);
 
         // 3. Declared Content-Type must agree with the extension (client-controlled, so only a consistency check).
         if (!MediaTypeHeaderValue.TryParse(contentType, out MediaTypeHeaderValue? mediaType)
@@ -52,12 +52,12 @@ public sealed class ImageUploadService(
             throw new UploadRejectedException(RejectReason.TypeMismatch, "Content-Type does not match extension");
 
         // 4. Magic bytes must be PNG or JPEG and agree with the extension.
-        ImageFormat detected = ImageSignature.Detect(data)
+        FileFormat detected = ImageSignature.Detect(data)
             ?? throw new UploadRejectedException(RejectReason.UnsupportedType, "magic bytes are not PNG or JPEG");
         if (detected != declared) throw new UploadRejectedException(RejectReason.TypeMismatch, "magic bytes do not match extension");
 
         // 5. Full structural walk: container integrity, dimensions before decoding, polyglot/trailer rejection.
-        ImageStructure structure = detected == ImageFormat.Png
+        ImageStructure structure = detected == FileFormat.Png
             ? PngStructureValidator.Validate(data, _options)
             : JpegStructureValidator.Validate(data, _options);
 
@@ -103,7 +103,7 @@ public sealed class ImageUploadService(
         {
             MaxWidth = _options.MaxWidth, MaxHeight = _options.MaxHeight, MaxPixels = _options.MaxPixels, RejectTrailingData = true,
         };
-        _ = detected == ImageFormat.Png ? PngStructureValidator.Validate(clean, strict) : JpegStructureValidator.Validate(clean, strict);
+        _ = detected == FileFormat.Png ? PngStructureValidator.Validate(clean, strict) : JpegStructureValidator.Validate(clean, strict);
 
         // 9. Store under a random server-generated name with a server-chosen extension.
         string id = await storage.SaveAsync(userId, detected, clean, cancellationToken);

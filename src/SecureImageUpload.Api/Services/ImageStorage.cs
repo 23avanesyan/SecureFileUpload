@@ -24,7 +24,7 @@ public sealed partial class ImageStorage
 
     public string Root => _root;
 
-    public async Task<string> SaveAsync(string userId, ImageFormat format, byte[] data, CancellationToken cancellationToken)
+    public async Task<string> SaveAsync(string userId, FileFormat format, byte[] data, CancellationToken cancellationToken)
     {
         string id = RandomNumberGenerator.GetHexString(32, lowercase: true); // 128 bits from the CSPRNG
         string path = ResolvePath(userId, id, format);
@@ -53,12 +53,15 @@ public sealed partial class ImageStorage
         return id;
     }
 
-    /// <summary>Opens an image owned by <paramref name="userId"/>. Other users' ids simply do not resolve.</summary>
-    public (Stream Stream, ImageFormat Format)? TryOpen(string userId, string id)
+    /// <summary>
+    /// Opens a file owned by <paramref name="userId"/>, restricted to <paramref name="formats"/> (all formats
+    /// when empty). Other users' ids simply do not resolve.
+    /// </summary>
+    public (Stream Stream, FileFormat Format)? TryOpen(string userId, string id, params FileFormat[] formats)
     {
         if (!IdPattern().IsMatch(id)) return null;
 
-        foreach (ImageFormat format in Enum.GetValues<ImageFormat>())
+        foreach (FileFormat format in formats.Length > 0 ? formats : Enum.GetValues<FileFormat>())
         {
             string path = ResolvePath(userId, id, format);
             if (File.Exists(path))
@@ -68,7 +71,7 @@ public sealed partial class ImageStorage
         return null;
     }
 
-    private string ResolvePath(string userId, string id, ImageFormat format)
+    private string ResolvePath(string userId, string id, FileFormat format)
     {
         string userDirectory = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(userId)))[..32];
         string path = Path.GetFullPath(Path.Combine(_root, userDirectory, id + ImageSignature.Extension(format)));

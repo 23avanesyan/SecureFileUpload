@@ -7,7 +7,7 @@ using SecureImageUpload.Api.Services;
 using SecureImageUpload.Api.Validation;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
-using ImageFormat = SecureImageUpload.Api.Validation.ImageFormat;
+using FileFormat = SecureImageUpload.Api.Validation.FileFormat;
 
 namespace SecureImageUpload.Tests;
 
@@ -92,7 +92,7 @@ public sealed class UploadPipelineTests : IDisposable
     {
         StoredImage stored = await Upload(Png(), "photo.png", "image/png");
 
-        Assert.Equal(ImageFormat.Png, stored.Format);
+        Assert.Equal(FileFormat.Png, stored.Format);
         Assert.Equal((16, 12), (stored.Width, stored.Height));
         string file = Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories).Single();
         Assert.Equal(stored.Id + ".png", Path.GetFileName(file));
@@ -103,11 +103,14 @@ public sealed class UploadPipelineTests : IDisposable
     [InlineData("photo.jpg")]
     [InlineData("photo.JPEG")]
     [InlineData("my.holiday.photo.jpg")]
+    [InlineData("config.jpg")]
+    [InlineData("js.jpeg")]
+    [InlineData("url.JPG")]
     public async Task Valid_jpeg_is_accepted(string name)
     {
         StoredImage stored = await Upload(Jpeg(), name, "image/jpeg");
-        Assert.Equal(ImageFormat.Jpeg, stored.Format);
-        Assert.Equal(ImageFormat.Jpeg, ImageSignature.Detect(StoredBytes()));
+        Assert.Equal(FileFormat.Jpeg, stored.Format);
+        Assert.Equal(FileFormat.Jpeg, ImageSignature.Detect(StoredBytes()));
     }
 
     [Fact]

@@ -7,6 +7,9 @@ public sealed class ScanReport
     public SortedSet<string> ActiveContent { get; } = [];
     public SortedSet<string> CanaryHits { get; } = [];
     public SortedSet<string> ExternalUrls { get; } = [];
+
+    /// <summary>PDF only: active features found in the document structure (JavaScript, launch actions, embedded files...).</summary>
+    public SortedSet<string> DocumentFeatures { get; } = [];
 }
 
 /// <summary>
@@ -59,7 +62,7 @@ public static class ThreatScanner
     public static ScanReport Scan(byte[] data, IReadOnlyList<ReadOnlyMemory<byte>> metadataRegions, UploadOptions options)
     {
         var report = new ScanReport();
-        byte[][] canaryDomains = Encode([.. CanaryDomains, .. options.ExtraCanaryDomains.Select(d => d.Trim().ToLowerInvariant()).Where(d => d.Length > 3)]);
+        byte[][] canaryDomains = CanaryPatterns(options);
 
         foreach (byte[] view in Views(data))
         {
@@ -77,6 +80,24 @@ public static class ThreatScanner
         }
 
         return report;
+    }
+
+    public static byte[][] CanaryPatterns(UploadOptions options) =>
+        Encode([.. CanaryDomains, .. options.ExtraCanaryDomains.Select(d => d.Trim().ToLowerInvariant()).Where(d => d.Length > 3)]);
+
+    /// <summary>
+    /// Scans one region of a PDF: the raw file, a decompressed stream, or the document's decoded strings.
+    /// Only the long signatures are used. The short metadata patterns ("eval(", "cmd.exe", "&lt;img") would
+    /// match ordinary document text.
+    /// </summary>
+    public static void ScanDocumentRegion(ReadOnlySpan<byte> region, byte[][] canaryPatterns, ScanReport report)
+    {
+        foreach (byte[] view in Views(region))
+        {
+            AddMatches(view, WholeFileSignatures, report.ActiveContent);
+            AddMatches(view, canaryPatterns, report.CanaryHits);
+            CollectUrls(view, report.ExternalUrls);
+        }
     }
 
     private static IEnumerable<byte[]> Views(ReadOnlySpan<byte> source)

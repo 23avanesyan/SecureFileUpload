@@ -1,9 +1,10 @@
 namespace SecureImageUpload.Api.Validation;
 
-public enum ImageFormat
+public enum FileFormat
 {
     Png,
     Jpeg,
+    Pdf,
 }
 
 /// <summary>Result of a structural walk: real dimensions plus every byte range that is not pixel data.</summary>
@@ -14,16 +15,28 @@ public static class ImageSignature
     private static ReadOnlySpan<byte> PngMagic => [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
     /// <summary>Detects the format from magic bytes only. Anything that is not PNG or JPEG returns null.</summary>
-    public static ImageFormat? Detect(ReadOnlySpan<byte> data)
+    public static FileFormat? Detect(ReadOnlySpan<byte> data)
     {
-        if (data.Length >= 8 && data[..8].SequenceEqual(PngMagic)) return ImageFormat.Png;
-        if (data.Length >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF) return ImageFormat.Jpeg;
+        if (data.Length >= 8 && data[..8].SequenceEqual(PngMagic)) return FileFormat.Png;
+        if (data.Length >= 3 && data[0] == 0xFF && data[1] == 0xD8 && data[2] == 0xFF) return FileFormat.Jpeg;
         return null;
     }
 
-    public static string Extension(ImageFormat format) => format == ImageFormat.Png ? ".png" : ".jpg";
+    public static string Extension(FileFormat format) => format switch
+    {
+        FileFormat.Png => ".png",
+        FileFormat.Jpeg => ".jpg",
+        FileFormat.Pdf => ".pdf",
+        _ => throw new ArgumentOutOfRangeException(nameof(format)),
+    };
 
-    public static string ContentType(ImageFormat format) => format == ImageFormat.Png ? "image/png" : "image/jpeg";
+    public static string ContentType(FileFormat format) => format switch
+    {
+        FileFormat.Png => "image/png",
+        FileFormat.Jpeg => "image/jpeg",
+        FileFormat.Pdf => "application/pdf",
+        _ => throw new ArgumentOutOfRangeException(nameof(format)),
+    };
 }
 
 public static class Crc32

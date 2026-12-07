@@ -32,6 +32,21 @@ public sealed class UploadOptions
     /// <summary>true: reject images whose metadata references any non-allowlisted external URL / UNC path.</summary>
     public bool RejectExternalUrls { get; set; }
 
+    public long MaxPdfBytes { get; set; } = 20 * 1024 * 1024;
+    public int MaxPdfPages { get; set; } = 500;
+
+    /// <summary>
+    /// Cap on the total decompressed size of the non-image streams of one PDF (page content, fonts, object
+    /// streams). Guards against zip bombs; a single object or cross-reference stream is capped at 16 MB.
+    /// </summary>
+    public int PdfMaxInflatedMegabytes { get; set; } = 128;
+
+    /// <summary>
+    /// true (default): a PDF containing JavaScript, launch/remote actions, embedded files, XFA forms or
+    /// multimedia is rejected. false: such content is removed silently by the rebuild.
+    /// </summary>
+    public bool PdfRejectActiveContent { get; set; } = true;
+
     /// <summary>Extra callback/canary domains to block, in addition to the built-in list.</summary>
     public string[] ExtraCanaryDomains { get; set; } = [];
 }

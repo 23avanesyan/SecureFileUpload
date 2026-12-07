@@ -7,7 +7,7 @@ using SixLabors.ImageSharp.Formats.Png;
 using SixLabors.ImageSharp.Memory;
 using SixLabors.ImageSharp.PixelFormats;
 using SixLabors.ImageSharp.Processing;
-using ImageFormat = SecureImageUpload.Api.Validation.ImageFormat;
+using FileFormat = SecureImageUpload.Api.Validation.FileFormat;
 
 namespace SecureImageUpload.Api.Services;
 
@@ -35,7 +35,7 @@ public sealed class ImageSanitizer
         };
     }
 
-    public async Task<(byte[] Data, int Width, int Height)> SanitizeAsync(byte[] data, ImageFormat expected, CancellationToken cancellationToken)
+    public async Task<(byte[] Data, int Width, int Height)> SanitizeAsync(byte[] data, FileFormat expected, CancellationToken cancellationToken)
     {
         try
         {
@@ -43,7 +43,7 @@ public sealed class ImageSanitizer
             using var input = new MemoryStream(data, writable: false);
             using Image<Rgba32> source = await Image.LoadAsync<Rgba32>(decoderOptions, input, cancellationToken);
 
-            bool formatMatches = expected == ImageFormat.Png
+            bool formatMatches = expected == FileFormat.Png
                 ? source.Metadata.DecodedImageFormat is PngFormat
                 : source.Metadata.DecodedImageFormat is JpegFormat;
             if (!formatMatches) throw new UploadRejectedException(RejectReason.TypeMismatch, "decoder disagrees with detected format");
@@ -61,7 +61,7 @@ public sealed class ImageSanitizer
             });
 
             using var output = new MemoryStream();
-            if (expected == ImageFormat.Png)
+            if (expected == FileFormat.Png)
             {
                 var encoder = new PngEncoder
                 {
